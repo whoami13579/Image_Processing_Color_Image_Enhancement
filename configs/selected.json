@@ -1,0 +1,34 @@
+{
+  "defaults": {
+    "rgb": {"white_balance": 0, "stretch_mode": "per_channel", "stretch_low": 0, "stretch_high": 100,
+            "gamma": 1, "equalize": "none", "equalize_strength": 1, "clip_limit": 2, "tiles": 8},
+    "hsi": {"stretch_low": 0, "stretch_high": 100, "gamma": 1, "equalize": "none",
+            "equalize_strength": 1, "clip_limit": 2, "tiles": 8, "saturation": 1, "gamut": "desaturate"}
+  },
+  "images": {
+    "4-1.png": {
+      "rgb": {"stretch_low": 0.5, "stretch_high": 99.5, "gamma": 0.8},
+      "hsi": {"stretch_low": 0.5, "stretch_high": 99.5, "equalize": "clahe", "clip_limit": 1.5, "saturation": 0.9}
+    },
+    "4-2.png": {
+      "rgb": {"stretch_mode": "joint", "stretch_low": 1, "stretch_high": 100, "gamma": 1.8},
+      "hsi": {"stretch_low": 1, "stretch_high": 100, "gamma": 1.8, "saturation": 1.6}
+    },
+    "4-3.png": {
+      "rgb": {"white_balance": 0.7, "stretch_mode": "joint", "stretch_low": 0.5, "stretch_high": 99.5},
+      "hsi": {"stretch_low": 0.5, "stretch_high": 99.5, "equalize": "clahe", "clip_limit": 2, "saturation": 1.15}
+    },
+    "4-4.png": {
+      "rgb": {"white_balance": 0.7, "stretch_low": 0.5, "stretch_high": 99.5},
+      "hsi": {"stretch_low": 0.5, "stretch_high": 99.5, "equalize": "clahe", "clip_limit": 2}
+    },
+    "4-5.png": {
+      "rgb": {"gamma": 0.6, "equalize": "clahe", "equalize_strength": 0.6, "clip_limit": 2},
+      "hsi": {"gamma": 0.6, "equalize": "clahe", "clip_limit": 2.5, "saturation": 1.1}
+    },
+    "4-6.png": {
+      "rgb": {"white_balance": 0.35, "gamma": 1.3},
+      "hsi": {"gamma": 1.3, "equalize": "clahe", "equalize_strength": 0.5, "saturation": 0.8}
+    }
+  }
+}
