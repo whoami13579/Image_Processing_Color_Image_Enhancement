@@ -46,7 +46,8 @@ def test_hsi_pipeline_preserves_hue_before_and_after_quantization(parameters, se
     results, _, extra = enhance(pixels, ImageSettings(RGBParameters(), parameters), ("hsi",))
     report = hue_report(pixels, results["hsi"], extra["hsi_float"])
     assert report["float_max_deg"] < 1e-8
-    assert report["bound_violations"] == 0
+    assert report["float_violations"] == 0 and report["quantization_violations"] == 0
+    assert report["hue_preserved"]
     assert report["strong_max_deg"] <= np.degrees(np.arcsin(.1)) + 1e-9
 
 
@@ -63,7 +64,8 @@ def test_clip_gamut_is_measurably_worse_for_hue():
     pixels = scene()
     settings = ImageSettings(RGBParameters(), HSIParameters(gamma=.4, saturation=1.8, gamut="clip"))
     results, _, extra = enhance(pixels, settings, ("hsi",))
-    assert hue_report(pixels, results["hsi"], extra["hsi_float"])["float_max_deg"] > 1
+    report = hue_report(pixels, results["hsi"], extra["hsi_float"])
+    assert report["float_max_deg"] > 1 and report["float_violations"] > 0 and not report["hue_preserved"]
 
 
 def test_neutral_settings_are_identity_in_both_spaces():

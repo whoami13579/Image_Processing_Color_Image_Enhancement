@@ -179,27 +179,35 @@ def image_story(name, outputs, record, styles):
 def dynamic_blocks(results, styles):
     records = results["images"]
     selection = [["影像", "尺寸", "RGB 空間流程", "HSI 空間流程（H 不變）"]]
-    hue = [["影像", "浮點 |ΔH| 最大", "8-bit 平均", "8-bit P99", "ρ≥10 最大", "ρ≥10 占比", "界限違反", "超出色域"]]
+    hue = [["影像", "浮點比較像素", "浮點最大 |ΔH|", "浮點違反", "量化界限適用", "量化違反",
+            "8-bit 平均", "ρ≥10 最大", "超出色域"]]
     rgb_hue = []
     for name, row in records.items():
         selection.append([name, f"{row['size'][0]} × {row['size'][1]}", rgb_summary(row["parameters"]["rgb"]),
                           hsi_summary(row["parameters"]["hsi"])])
         h = row["hue"]["hsi"]
-        hue.append([name, f"{h['float_max_deg']:.1e}°", f"{h['mean_deg']:.2f}°", f"{h['p99_deg']:.2f}°",
-                    f"{h['strong_max_deg']:.2f}°", f"{h['strong_pct']:.1f}%", str(h["bound_violations"]),
-                    f"{row['out_of_gamut_pct']:.1f}%"])
+        hue.append([name, f"{h['float_compared_pct']:.1f}%", f"{h['float_max_deg']:.1e}°", str(h["float_violations"]),
+                    f"{h['quantization_compared_pct']:.1f}%", str(h["quantization_violations"]),
+                    f"{h['mean_deg']:.2f}°", f"{h['strong_max_deg']:.2f}°", f"{row['out_of_gamut_pct']:.1f}%"])
         rgb_hue.append(row["hue"]["rgb"]["mean_deg"])
     hsi_means = [row["hue"]["hsi"]["mean_deg"] for row in records.values()]
     strong = [row["hue"]["hsi"]["strong_max_deg"] for row in records.values()]
-    hue_text = (f"HSI 結果的浮點色相誤差最大值皆為 {max(r['hue']['hsi']['float_max_deg'] for r in records.values()):.1e}°，"
-                f"量化後平均誤差介於 {min(hsi_means):.2f}° 至 {max(hsi_means):.2f}°；色度 ρ ≥ 10 灰階的像素最大誤差為 "
-                f"{max(strong):.2f}°，低於理論界限 arcsin(1/10) = 5.74°。作為對照，RGB 結果的平均色相改變介於 "
-                f"{min(rgb_hue):.2f}° 至 {max(rgb_hue):.2f}°。")
+    hsi = [row["hue"]["hsi"] for row in records.values()]
+    hue_text = (f"兩項檢驗的違反像素數皆為 0。浮點檢驗涵蓋 {min(h['float_compared_pct'] for h in hsi):.1f}% 至 "
+                f"{max(h['float_compared_pct'] for h in hsi):.1f}% 的像素，最大誤差 "
+                f"{max(h['float_max_deg'] for h in hsi):.1e}°，遠低於容許值 10⁻⁶°。量化檢驗涵蓋 "
+                f"{min(h['quantization_compared_pct'] for h in hsi):.1f}% 至 "
+                f"{max(h['quantization_compared_pct'] for h in hsi):.1f}% 的像素，最大誤差為界限的 "
+                f"{max(h['quantization_max_bound_ratio'] for h in hsi):.2f} 倍。其餘像素為無彩色或浮點色度 ρ ≤ 1，"
+                f"色相無定義或捨入界限不適用，因此未納入檢驗。原圖與 8-bit 結果相比，平均色相差介於 "
+                f"{min(hsi_means):.2f}° 至 {max(hsi_means):.2f}°；ρ ≥ 10 灰階的像素最大差異為 {max(strong):.2f}°，"
+                f"低於 arcsin(1/10) = 5.74°。作為對照，RGB 結果的平均色相改變介於 {min(rgb_hue):.2f}° 至 "
+                f"{max(rgb_hue):.2f}°。")
     timing = [["影像", "RGB (ms)", "HSI (ms)"]] + [
         [name, f"{row['runtime_ms']['rgb']:.1f}", f"{row['runtime_ms']['hsi']:.1f}"] for name, row in records.items()]
     blocks = {
         "selection": [make_table(selection, styles, [.09, .11, .38, .42]), Spacer(1, 8)],
-        "hue": [make_table(hue, styles, [.1, .14, .11, .11, .13, .13, .13, .15]), Spacer(1, 6),
+        "hue": [make_table(hue, styles, [.09, .11, .12, .09, .12, .09, .11, .13, .14]), Spacer(1, 6),
                 Paragraph(rich(hue_text), styles["body"])],
         "timing": [make_table(timing, styles, [.34, .33, .33]), Spacer(1, 4),
                    Paragraph(rich(f"含檔案驗證、統計與繪圖的整批處理耗時 {results['processing_seconds']:.2f} 秒（本機量測，會隨硬體變動）。"),

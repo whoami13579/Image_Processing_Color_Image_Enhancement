@@ -33,7 +33,7 @@ uv run --locked python -m color_image_enhancement --image photo.png --preset 4-1
 
 ### Desktop viewer
 
-The viewer shows the original, the RGB-enhanced result, and the HSI-enhanced result side by side. Switch images with the dropdown, the Previous/Next buttons, or the Left/Right keys. Two rows hold the RGB and HSI parameters. Edit them and select **Regenerate preview** to compute a preview in a background thread. **Reset to selected** returns to the saved results. Saved results are read-only and are checked against the manifest hashes. The status area lists the mean intensity, contrast, entropy, colorfulness, the hue shift relative to the original, and the share of HSI pixels outside the RGB gamut. Double-click an image to see it at native resolution.
+The viewer shows the original, the RGB-enhanced result, and the HSI-enhanced result side by side. Switch images with the dropdown, the Previous/Next buttons, or the Left/Right keys. Two rows hold the RGB and HSI parameters. Edit them and select **Regenerate preview** to compute a preview in a background thread. **Reset to selected** returns to the saved results. Saved results are read-only. They are used only if the manifest's settings hash and processing-code fingerprint match the running code. In the executable, the fingerprint recorded at build time is used. Each file must also match its manifest hash. Otherwise the viewer ignores the saved results and asks for a preview. The status area lists the mean intensity, contrast, entropy, colorfulness, the hue shift relative to the original, and the share of HSI pixels outside the RGB gamut. Double-click an image to see it at native resolution.
 
 ## Methods
 
@@ -47,13 +47,18 @@ The viewer shows the original, the RGB-enhanced result, and the HSI-enhanced res
 | CLAHE | 8 × 8 tiles, clipped and redistributed histograms, bilinear interpolation between tile curves. |
 | Gray-world white balance | `k_c = (mean_gray / mean_c)^w` (RGB only). |
 | Saturation | `S′ = min(1, g·S)` (HSI only). |
-| Gamut fit | `desaturate` (default) moves out-of-gamut pixels toward gray and keeps H and I. `scale` keeps H and S. `clip` is included only as a counterexample. |
+| Gamut fit | `desaturate` (default) moves out-of-gamut pixels toward gray and keeps H and I. `scale` keeps H and S. `clip` changes hue: it is allowed only in trial sheets and GUI previews, where it is labeled *EXPERIMENTAL, H NOT preserved*. Homework batches, the report, and packaging reject it. |
 
 The RGB pipeline applies white balance, stretch, gamma, and equalization to each channel. The HSI pipeline applies stretch, gamma, and equalization to I only, scales S, rebuilds RGB with the original H, fits the gamut, and quantizes with round-half-up. `tests/test_enhancement.py` fails if a library color conversion or enhancement call (colorsys, `rgb_to_hsv`, ImageOps, cv2, skimage, `np.histogram`, `np.percentile`, `np.interp`, …) appears in the processing code.
 
 ### Hue preservation
 
-Before quantization, the HSI result has the same hue as the original to floating-point precision. Rounding each channel by at most ½ level moves the chromatic vector by at most 1 level, so the 8-bit hue error is bounded by `arcsin(1/ρ)`, where ρ is the distance from the gray axis in levels. Every saved result is checked pixel by pixel against this bound. `results.json` records the float error, the mean, P99, and maximum 8-bit error, the maximum for pixels with ρ ≥ 10 (bound 5.74°), the bound violations (always 0), and the out-of-gamut percentage.
+`hue_report` checks two independent per-pixel invariants for every HSI result:
+
+1. **Float preservation.** The hue of the pre-quantization float output must equal the original hue within 1e-6°, wherever both pixels are chromatic. A genuine hue change, such as a 120° rotation, fails here no matter how it is quantized.
+2. **Quantization bound.** Rounding each channel by at most ½ level moves the chromatic vector by at most 1 level, so `|H(8-bit) − H(float)| ≤ arcsin(1/ρ)`, where ρ is the float output's distance from the gray axis in levels. This is checked only where ρ > 1, the region where the bound applies. No other tolerance is added.
+
+Pixels whose hue is undefined (achromatic) or where ρ ≤ 1 cannot be checked. Each check reports the share of pixels it actually covered (`float_compared_pct`, `quantization_compared_pct`) instead of claiming every pixel. A homework batch stops if any HSI image has a violation. The report builder, the PyInstaller spec, and the packager also re-run the HSI pipeline with the current code, confirm that the saved PNGs match, and repeat both checks, so a manifest cannot simply claim success. `results.json` also records descriptive original-vs-8-bit statistics: mean, P99, maximum, and maximum for ρ ≥ 10 (bound 5.74°).
 
 ### Parameters and evaluation
 

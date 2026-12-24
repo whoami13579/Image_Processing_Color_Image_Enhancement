@@ -5,7 +5,8 @@ Image Processing HW4: color image enhancement in RGB and in HSI with the hue pre
 ## Rules that cost points if broken
 
 - Implement color-space conversions and every enhancement algorithm (histogram equalization, CLAHE, gamma, stretch, white balance, saturation, gamut fitting) from their definitions with elementary NumPy operations. Never call colorsys, `PIL.Image.convert` for color modes, ImageOps/ImageEnhance, ImageCms, cv2, skimage, scipy, `np.histogram`, `np.percentile`, `np.quantile`, or `np.interp` in processing code. `tests/test_enhancement.py::test_no_library_color_conversion_or_enhancement_calls` enforces this. NumPy may still serve as a test oracle.
-- The HSI pipeline must never modify H. Only I and S change, and out-of-gamut pixels use `fit_gamut` (default `desaturate`). Keep `hue_report(...)["bound_violations"] == 0`.
+- The HSI pipeline must never modify H. Only I and S change, and out-of-gamut pixels use `fit_gamut` (default `desaturate`). Official results may use only `desaturate` or `scale`. `clip` is an experimental counterexample for trials and GUI previews only, and the pipeline and verifier reject it.
+- `hue_report` checks two independent per-pixel invariants: original vs. float hue (`float_violations`) and float vs. 8-bit hue under `arcsin(1/rho)` (`quantization_violations`). Both must be 0 for official HSI results. Never fold one tolerance into the other. Always report the eligible-pixel percentages.
 - Outputs keep the input dimensions and are 8-bit RGB PNGs.
 
 ## Data and privacy

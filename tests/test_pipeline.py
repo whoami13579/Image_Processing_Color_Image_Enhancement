@@ -117,10 +117,12 @@ def test_tampered_or_missing_course_images_are_rejected(tmp_path):
 def test_selected_settings_preserve_hue_and_dimensions_on_course_images():
     settings = load_config(SELECTED, IMAGE_NAMES)
     for image in validate_inputs(OFFICIAL):
-        panels, record = process_image(image, settings[image.name])
+        panels, record = process_image(image, settings[image.name], official=True)
         assert all(pixels.shape == image.pixels.shape for pixels in panels.values())
         hue = record["hue"]["hsi"]
-        assert hue["float_max_deg"] < 1e-8 and hue["bound_violations"] == 0
+        assert hue["float_max_deg"] < 1e-8 and hue["hue_preserved"] and record["official_hsi"]
+        assert hue["float_violations"] == 0 and hue["quantization_violations"] == 0
+        assert 0 < hue["quantization_compared_pct"] <= hue["float_compared_pct"] <= 100
         assert hue["strong_max_deg"] < 5.74
 
 
@@ -135,4 +137,4 @@ def test_saved_results_are_reproducible():
     for method in ("rgb", "hsi"):
         with Image.open(ROOT / "outputs" / method / f"4-4_{method}.png") as png:
             assert np.array_equal(np.asarray(png), panels[method])
-    assert manifest["images"]["4-4.png"]["hue"]["hsi"]["bound_violations"] == 0
+    assert manifest["images"]["4-4.png"]["hue"]["hsi"]["quantization_violations"] == 0

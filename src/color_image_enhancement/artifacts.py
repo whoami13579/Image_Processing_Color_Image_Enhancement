@@ -5,10 +5,12 @@ import json
 from pathlib import Path
 import re
 
+import numpy as np
 from PIL import Image
 
-from .algorithms import METHODS
+from .algorithms import METHODS, enhance, official_hue_problems
 from .config import load_config
+from .metrics import hue_report
 from .pipeline import (IMAGE_NAMES, IMAGE_SIZES, RESULTS_FILE, SUMMARY_FILE, artifact_paths, file_hash,
                        processing_source_hash, sha256, validate_inputs)
 
@@ -45,8 +47,25 @@ def verify_results(project: Path, inputs: Path, outputs: Path, config: Path) -> 
                 if png.format != "PNG" or (key in METHODS and (png.size, png.mode) != (IMAGE_SIZES[image.name], "RGB")):
                     raise ValueError(f"Invalid saved image: {paths[key]}")
                 png.verify()
+        verify_official_hsi(image, settings[image.name], record, outputs / paths["hsi"])
     verify_hashes(outputs, manifest.get("files", {}), expected)
     return manifest
+
+
+def verify_official_hsi(image, settings, record, saved_path: Path) -> None:
+    """Reject HSI results that are not hue-preserving, re-deriving them instead of trusting the manifest."""
+    problems = official_hue_problems(settings.hsi.gamut, record.get("hue", {}).get("hsi", {}))
+    if problems or record.get("official_hsi") is not True:
+        raise ValueError(f"{image.name}: saved HSI result is not an official hue-preserving result. "
+                         + "; ".join(problems))
+    enhanced, _, diagnostics = enhance(image.pixels, settings, ("hsi",))
+    with Image.open(saved_path) as png:
+        if not np.array_equal(np.asarray(png), enhanced["hsi"]):
+            raise ValueError(f"{image.name}: saved HSI pixels differ from a fresh run of the current code.")
+    problems = official_hue_problems(settings.hsi.gamut, hue_report(image.pixels, enhanced["hsi"],
+                                                                    diagnostics["hsi_float"]))
+    if problems:
+        raise ValueError(f"{image.name}: recomputed HSI result fails hue checks: {'; '.join(problems)}.")
 
 
 def verify_hashes(folder, hashes, expected):

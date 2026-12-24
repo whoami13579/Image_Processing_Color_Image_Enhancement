@@ -5,11 +5,31 @@ from time import perf_counter
 import numpy as np
 
 from . import enhancement as ops
-from .color_space import as_unit_rgb, fit_gamut, hsi_to_rgb, rgb_to_hsi, to_uint8
+from .color_space import HUE_PRESERVING_GAMUTS, as_unit_rgb, fit_gamut, hsi_to_rgb, rgb_to_hsi, to_uint8
 from .config import HSIParameters, ImageSettings, IntensityParameters, RGBParameters
 
 METHODS = ("rgb", "hsi")
 LABELS = {"original": "Original", "rgb": "RGB-enhanced", "hsi": "HSI-enhanced (H preserved)"}
+EXPERIMENTAL_HSI_LABEL = "HSI + per-channel clip (EXPERIMENTAL, H NOT preserved)"
+
+
+def panel_label(key: str, hsi_gamut: str | None = None) -> str:
+    """Only hue-preserving gamut handling may be labeled 'H preserved'."""
+    if key == "hsi" and hsi_gamut is not None and hsi_gamut not in HUE_PRESERVING_GAMUTS:
+        return EXPERIMENTAL_HSI_LABEL
+    return LABELS[key]
+
+
+def official_hue_problems(gamut: str, hue: dict) -> list[str]:
+    """Reasons an HSI result cannot count as an official, hue-preserving homework result."""
+    problems = []
+    if gamut not in HUE_PRESERVING_GAMUTS:
+        problems.append(f"gamut mode {gamut!r} does not preserve hue (use {' or '.join(HUE_PRESERVING_GAMUTS)})")
+    if hue.get("float_violations", 1):
+        problems.append(f"{hue.get('float_violations', 'unknown')} pixels change hue before quantization")
+    if hue.get("quantization_violations", 1):
+        problems.append(f"{hue.get('quantization_violations', 'unknown')} pixels exceed the rounding bound")
+    return problems
 
 
 def intensity_chain(x, p: IntensityParameters, *, joint_rgb=False) -> np.ndarray:

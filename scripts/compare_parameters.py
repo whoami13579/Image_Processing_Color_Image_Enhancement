@@ -51,7 +51,8 @@ def hsi_variants(p):
     yield f"gamma {p.gamma * 0.75:.3g}", replace(p, gamma=round(p.gamma * 0.75, 4))
     yield f"gamma {p.gamma * 1.33:.3g}", replace(p, gamma=round(p.gamma * 1.33, 4))
     yield f"S gain {min(4.0, p.saturation * 1.3):.3g}", replace(p, saturation=round(min(4.0, p.saturation * 1.3), 4))
-    yield "gamut: per-channel clip", replace(p, gamut="clip")
+    # Experimental counterexample only: per-channel clipping does not preserve H.
+    yield "clip gamut: H NOT kept", replace(p, gamut="clip")
 
 
 def trial(image, settings: ImageSettings, method):

@@ -11,10 +11,11 @@ from tkinter import ttk
 
 from PIL import Image, ImageTk
 
-from .algorithms import LABELS, METHODS
+from .algorithms import LABELS, METHODS, panel_label
 from .color_space import GAMUT_MODES
 from .config import EQUALIZE_MODES, STRETCH_MODES, HSIParameters, ImageSettings, RGBParameters, load_config
-from .pipeline import IMAGE_NAMES, RESULTS_FILE, artifact_paths, file_hash, process_image, read_input, sha256
+from .pipeline import (IMAGE_NAMES, RESULTS_FILE, artifact_paths, file_hash, process_image,
+                       processing_source_hash, read_input, sha256)
 
 PANELS = ("original", "rgb", "hsi")
 CHOICES = {"equalize": EQUALIZE_MODES, "stretch_mode": STRETCH_MODES, "gamut": GAMUT_MODES}
@@ -64,10 +65,26 @@ def summary_lines(record) -> list[str]:
                 f"entropy {stats['entropy_bits']:.2f} bits, colorfulness {stats['colorfulness']:.1f}, "
                 f"|ΔH| mean {hue['mean_deg']:.2f}° (chroma ≥ 10: max {hue['strong_max_deg']:.2f}°)")
         if method == "hsi":
-            text += (f", float |ΔH| max {hue.get('float_max_deg', 0):.1e}°, "
-                     f"out of gamut {record.get('out_of_gamut_pct', 0):.1f}%")
+            text += (f", out of gamut {record.get('out_of_gamut_pct', 0):.1f}%. Hue checks: "
+                     f"float {hue['float_violations']} violations over {hue['float_compared_pct']:.1f}% of pixels, "
+                     f"rounding bound {hue['quantization_violations']} violations over "
+                     f"{hue['quantization_compared_pct']:.1f}% of pixels")
+            if not record.get("official_hsi"):
+                text = "EXPERIMENTAL — H NOT preserved, not a valid homework result. " + text
         lines.append(text)
     return lines
+
+
+def load_manifest(output: Path, config: Path, processing_hash: str) -> dict:
+    """Return saved results only if config, dataset, and processing code all match."""
+    manifest = json.loads((output / RESULTS_FILE).read_text(encoding="utf-8"))
+    if manifest["dataset"] != "homework":
+        raise ValueError("Saved outputs are not homework results.")
+    if manifest["config_sha256"] != file_hash(config):
+        raise ValueError("Saved outputs use different settings.")
+    if manifest["source_sha256"] != processing_hash:
+        raise ValueError("Saved outputs were produced by different processing code.")
+    return manifest
 
 
 class ImagePane(tk.Canvas):
@@ -108,13 +125,17 @@ class EnhancementViewer:
             self.config_error = ""
         except ValueError as error:
             self.settings, self.config_error = None, str(error)
+        self.saved_error = ""
         try:
-            manifest = json.loads((output / RESULTS_FILE).read_text(encoding="utf-8"))
-            if manifest["config_sha256"] != file_hash(config) or manifest["dataset"] != "homework":
-                raise ValueError("Saved outputs use different settings.")
+            # In the frozen build this reads the processing hash recorded at build time.
+            manifest = load_manifest(output, config, processing_source_hash(Path(__file__).resolve().parent))
             self.manifest, self.saved_hashes = manifest["images"], manifest["files"]
-        except (OSError, ValueError, KeyError, TypeError):
+        except FileNotFoundError:
             self.manifest, self.saved_hashes = {}, {}
+            self.saved_error = "No saved results. Select Regenerate preview."
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self.manifest, self.saved_hashes = {}, {}
+            self.saved_error = f"{error} Ignoring them; select Regenerate preview."
 
         root.title("Color Image Enhancement — RGB vs. HSI")
         root.minsize(900, 560)
@@ -172,11 +193,13 @@ class EnhancementViewer:
         self.image_grid.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
         self.image_grid.rowconfigure(0, weight=1)
         self.panes = {}
+        self.tile_labels = {}
         for col, key in enumerate(PANELS):
             self.image_grid.columnconfigure(col, weight=1, uniform="columns")
             tile = ttk.Frame(self.image_grid)
             tile.grid(row=0, column=col, sticky="nsew", padx=4, pady=4)
-            ttk.Label(tile, text=LABELS[key], style="Tile.TLabel").pack(fill="x")
+            self.tile_labels[key] = ttk.Label(tile, text=LABELS[key], style="Tile.TLabel")
+            self.tile_labels[key].pack(fill="x")
             pane = ImagePane(tile)
             pane.pack(fill="both", expand=True)
             pane.bind("<Double-Button-1>", lambda _event, k=key: self.inspect_tile(k))
@@ -228,7 +251,7 @@ class EnhancementViewer:
         if not self.settings:
             return view, self.config_error
         if record.get("source_sha256") != image.checksum:
-            return view, "No saved results for this image. Select Regenerate preview."
+            return view, self.saved_error or "No saved results for this image. Select Regenerate preview."
         paths = artifact_paths(image.name)
         try:
             images = {**view.images, **{method: self.read_saved(paths[method]) for method in METHODS}}
@@ -255,6 +278,9 @@ class EnhancementViewer:
             view, description = ViewerResult({}), str(error)
         for key, pane in self.panes.items():
             pane.set_image(view.images.get(key))
+        gamut = (view.parameters or {}).get("hsi", {}).get("gamut")
+        for key, label in self.tile_labels.items():
+            label.configure(text=panel_label(key, gamut))
         self.details.set("\n".join(summary_lines(view.record)) if view.record else "")
         if name == self.processing_name:
             description = "Computing preview…"
@@ -308,7 +334,7 @@ class EnhancementViewer:
     def inspect_tile(self, key):
         image = self.panes[key].source
         if image is not None:
-            self.inspect(image, f"{self.name} · {LABELS[key]}")
+            self.inspect(image, f"{self.name} · {self.tile_labels[key].cget('text')}")
 
     def inspect(self, image, title):
         window = tk.Toplevel(self.root)

@@ -13,15 +13,6 @@ from color_image_enhancement.gui import EnhancementViewer, parse_fields
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.fixture
-def tk_root():
-    try:
-        root = tk.Tk()
-    except tk.TclError as error:
-        pytest.skip(f"Tkinter window unavailable: {error}")
-    root.withdraw()
-    yield root
-    root.destroy()
 
 
 def test_parse_fields_builds_validated_parameters():

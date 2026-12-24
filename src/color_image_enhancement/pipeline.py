@@ -14,7 +14,7 @@ from time import perf_counter
 import numpy as np
 from PIL import Image
 
-from .algorithms import LABELS, METHODS, enhance
+from .algorithms import METHODS, enhance, official_hue_problems, panel_label
 from .config import load_config
 from .figures import comparison_grid, save_analysis
 from .metrics import describe, hue_report
@@ -151,8 +151,12 @@ def write_summary(path, records):
                                  "runtime_ms": record["runtime_ms"].get(version, "")})
 
 
-def process_image(image: InputImage, settings, methods=METHODS):
-    """Enhance one image and compute every statistic recorded for it."""
+def process_image(image: InputImage, settings, methods=METHODS, *, official=False):
+    """Enhance one image and compute every statistic recorded for it.
+
+    official=True (homework batches) raises unless the HSI result uses a hue-preserving
+    gamut mode and passes both per-pixel hue invariants.
+    """
     enhanced, timings, diagnostics = enhance(image.pixels, settings, methods)
     for method, pixels in enhanced.items():
         if pixels.shape != image.pixels.shape:
@@ -169,6 +173,10 @@ def process_image(image: InputImage, settings, methods=METHODS):
     }
     if "hsi" in diagnostics:
         record["out_of_gamut_pct"] = diagnostics["hsi"]["out_of_gamut_pct"]
+        problems = official_hue_problems(settings.hsi.gamut, record["hue"]["hsi"])
+        record["official_hsi"] = not problems
+        if official and problems:
+            raise ValueError(f"{image.name}: HSI result is not hue-preserving: {'; '.join(problems)}.")
     return panels, record
 
 
@@ -184,6 +192,11 @@ def run(input_dir: Path, output_dir: Path, config: Path, *, methods=METHODS, syn
     if outgoing.name.lower() == "outputs" and (synthetic or methods != METHODS):
         raise ValueError("Use a separate output directory for synthetic or subset processing.")
     dataset = "synthetic" if synthetic else "homework"
+    if dataset == "homework" and "hsi" in methods:
+        for name, chosen in settings.items():
+            problems = official_hue_problems(chosen.hsi.gamut, {"float_violations": 0, "quantization_violations": 0})
+            if problems:
+                raise ValueError(f"{name}: {problems[0]}. The clip mode is only for experimental previews.")
     records = {}
     outgoing.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".enhancement-", dir=outgoing.parent) as temporary:
@@ -192,12 +205,13 @@ def run(input_dir: Path, output_dir: Path, config: Path, *, methods=METHODS, syn
             paths = {key: stage / path for key, path in artifact_paths(image.name, methods).items()}
             for path in paths.values():
                 path.parent.mkdir(exist_ok=True)
-            panels, record = process_image(image, settings[image.name], methods)
+            panels, record = process_image(image, settings[image.name], methods, official=dataset == "homework")
             paths["original"].write_bytes(image.original_bytes)
             for method in methods:
                 Image.fromarray(panels[method]).save(paths[method])
             suffix = "" if dataset == "homework" else f" ({dataset})"
-            comparison_grid([(LABELS[key] + suffix, pixels) for key, pixels in panels.items()],
+            gamut = settings[image.name].hsi.gamut
+            comparison_grid([(panel_label(key, gamut) + suffix, pixels) for key, pixels in panels.items()],
                             len(panels)).save(paths["comparison"])
             if "analysis" in paths:
                 save_analysis(paths["analysis"], image.name + suffix, panels)

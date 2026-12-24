@@ -10,6 +10,9 @@ import numpy as np
 # hue is undefined; H is then reported as 0 by convention.
 ACHROMATIC_EPS = 1e-10
 GAMUT_MODES = ("desaturate", "scale", "clip")
+# Only these keep H unchanged; "clip" is an experimental counterexample and is never
+# accepted for official homework results.
+HUE_PRESERVING_GAMUTS = ("desaturate", "scale")
 
 
 def as_unit_rgb(pixels) -> np.ndarray:
