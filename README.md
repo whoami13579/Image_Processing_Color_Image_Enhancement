@@ -76,7 +76,7 @@ uv run --locked python -m PyInstaller --noconfirm --clean ColorEnhancement.spec
 uv run --locked python scripts/build_submission.py
 ```
 
-`report/Color_Image_Enhancement_Report.pdf` follows Chapter 0, p. 11: cover, technical description, experimental results, discussion, references and appendix, and an AI-use disclosure. It uses Microsoft JhengHei, with Segoe UI Symbol for math symbols that JhengHei lacks. To use other fonts, pass `--font`, `--bold-font`, or `--symbol-font`.
+`report/Color_Image_Enhancement_Report.pdf` follows Chapter 0, p. 11: cover, technical description, experimental results, discussion, and references with a reproduction appendix. It uses Microsoft JhengHei, with Segoe UI Symbol for math symbols that JhengHei lacks. To use other fonts, pass `--font`, `--bold-font`, or `--symbol-font`.
 
 The one-file Windows executable is `dist/ColorEnhancement.exe`. It bundles the verified course images, the configuration, and the batch results. To test it apart from the project, copy it to a clean directory and run:
 

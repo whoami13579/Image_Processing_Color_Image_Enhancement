@@ -239,10 +239,6 @@ https://github.com/whoami13579/Image_Processing_Image_Restoration
 7. 本次作業原始碼倉庫。
 https://github.com/whoami13579/Image_Processing_Color_Image_Enhancement
 
-### AI 使用聲明
-
-本作業使用 AI 程式助理 Claude Code（Anthropic Claude Opus 5.5）。學生提供作業要求、課程影像及 HW3 專案作為規範。AI 依這些要求撰寫程式碼與自動化測試，執行參數試驗並提出各影像的技術與參數建議，也撰寫本報告初稿。所有數值、表格與圖片都由程式從實際執行結果產生，不是人工填寫。AI 產生的程式、參數選擇與文字均需經學生審閱後繳交。
-
 ### 附錄｜重現入口
 
 於專案根目錄開啟 PowerShell。封面資料由本機 `report/student.json` 讀取。
